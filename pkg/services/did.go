@@ -20,6 +20,13 @@ const (
 	ensResolverKey = "description"
 )
 
+// supportedDIDMethods is the allowlist of DID methods that can be resolved.
+// Any other method (did:web, did:key, ...) is rejected before any resolver is called.
+var supportedDIDMethods = map[string]struct{}{
+	string(core.DIDMethodIden3): {},
+	"pkh":                       {},
+}
+
 type thirdPartyResolver interface {
 	Resolve(ctx context.Context, did w3c.DID) (*document.DidResolution, error)
 }
@@ -80,11 +87,7 @@ func (d *DidDocumentServices) GetDidDocument(ctx context.Context, did string, op
 		opts = &ResolverOpts{}
 	}
 
-	userDID, err := w3c.ParseDID(did)
-	if err != nil {
-		// wrap original error while categorizing it as ErrIncorrectDID
-		err = fmt.Errorf("%w: %v", core.ErrIncorrectDID, err)
-	}
+	userDID, err := parseSupportedDID(did)
 	errResolution, err := expectedError(err)
 	if errResolution != nil || err != nil {
 		return errResolution, err
@@ -94,9 +97,10 @@ func (d *DidDocumentServices) GetDidDocument(ctx context.Context, did string, op
 	didPrefix := fmt.Sprintf("%s:%s", didParts[0], didParts[1])
 	thirdPartyResolver := d.thirdPartyResolvers[didPrefix]
 	if thirdPartyResolver != nil {
-		resolution, err := thirdPartyResolver.Resolve(ctx, *userDID)
-		if err != nil {
-			return nil, err
+		resolution, resolveErr := thirdPartyResolver.Resolve(ctx, *userDID)
+		errResolution, err = expectedError(resolveErr)
+		if errResolution != nil || err != nil {
+			return errResolution, err
 		}
 		return d.resolveAdditionalSource(ctx, *userDID, resolution)
 	}
@@ -172,6 +176,24 @@ func (d *DidDocumentServices) GetDidDocument(ctx context.Context, did string, op
 	}
 
 	return d.resolveAdditionalSource(ctx, *userDID, didResolution)
+}
+
+// parseSupportedDID parses did and rejects everything that the driver must not resolve:
+// methods out of supportedDIDMethods, and DID URLs (params, path, query or fragment).
+// Method specific identifiers are validated by the resolver of the method.
+func parseSupportedDID(did string) (*w3c.DID, error) {
+	parsed, err := w3c.ParseDID(did)
+	if err != nil {
+		// wrap original error while categorizing it as ErrIncorrectDID
+		return nil, fmt.Errorf("%w: %v", core.ErrIncorrectDID, err)
+	}
+	if _, ok := supportedDIDMethods[parsed.Method]; !ok {
+		return nil, fmt.Errorf("%w: '%s'", core.ErrDIDMethodNotSupported, parsed.Method)
+	}
+	if parsed.IsURL() || parsed.String() != did {
+		return nil, fmt.Errorf("%w: DID URL is not supported", core.ErrIncorrectDID)
+	}
+	return parsed, nil
 }
 
 func (d *DidDocumentServices) getResolverForDID(userDID w3c.DID) (core.ID, Resolver, *document.DidResolution, error) {
