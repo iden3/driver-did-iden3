@@ -11,6 +11,9 @@ on:
 jobs:
   build_driver:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout driver-did-iden3
         uses: actions/checkout@v3
