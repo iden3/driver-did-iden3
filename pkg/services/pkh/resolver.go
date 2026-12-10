@@ -12,6 +12,8 @@ import (
 )
 
 const (
+	method = "pkh"
+
 	NamespaceTezos  = "tezos"
 	NamespaceEIP155 = "eip155"
 	NamespaceBIP122 = "bip122"
@@ -32,12 +34,12 @@ func (r *Resolver) Resolve(
 	ctx context.Context,
 	did w3c.DID,
 ) (*document.DidResolution, error) {
-	didString := did.String()
-	parts := strings.Split(didString, ":")
-	if len(parts) < 4 {
-		return nil, errors.New("invalid did:pkh format")
+	if err := validate(did); err != nil {
+		return nil, err
 	}
-	namespace := parts[2]
+
+	didString := did.String()
+	namespace := did.IDStrings[0]
 	vmID := didString + "#blockchainAccountId"
 
 	blockchainAccountID, err := getBlockchainAccountID(didString)
@@ -95,7 +97,7 @@ func (r *Resolver) Resolve(
 	case NamespaceBIP122:
 		break
 	case NamespaceSolana:
-		publicKeyMultibase := parts[4]
+		publicKeyMultibase := did.IDStrings[2]
 		didResolution.DidDocument.Context = []interface{}{
 			document.DefaultDidDocContext,
 			document.Ed25519VerificationKey2020Context,
