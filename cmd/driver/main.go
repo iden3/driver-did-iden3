@@ -103,21 +103,27 @@ func initResolvers() (*services.ResolverRegistry, *revocationReolver.OnChainReso
 			prefix := fmt.Sprintf("%s:%s", chainName, networkName)
 			resolver, err := eth.NewResolver(networkSettings.NetworkURL, networkSettings.ContractAddress)
 			if err != nil {
-				log.Fatalf("failed configure resolver for network '%s': %v", prefix, err)
+				log.Printf("failed configure resolver for network '%s', network is skipped: %v", prefix, err)
+				continue
 			}
 			resolvers.Add(prefix, resolver)
 
 			ethClient, err := ethclient.Dial(networkSettings.NetworkURL)
 			if err != nil {
-				log.Fatalf("failed configure resolver for network '%s': %v", prefix, err)
+				log.Printf("failed configure revocation resolver for network '%s', network is skipped: %v", prefix, err)
+				continue
 			}
 			chainID, err := core.GetChainID(core.Blockchain(chainName), core.NetworkID(networkName))
 			if err != nil {
-				log.Fatalf("failed configure resolver for network '%s': %v", prefix, err)
+				log.Printf("failed configure revocation resolver for network '%s', network is skipped: %v", prefix, err)
+				continue
 			}
 			ethClients[chainID] = ethClient
 			stateContractAddresses[chainID] = common.HexToAddress(networkSettings.ContractAddress)
 		}
+	}
+	if len(*resolvers) == 0 {
+		log.Println("no networks were configured, did resolution is not available")
 	}
 	return resolvers, revocationReolver.NewOnChainResolver(ethClients, stateContractAddresses)
 }
