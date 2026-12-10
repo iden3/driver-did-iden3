@@ -20,7 +20,7 @@ const base58Chars = `[1-9A-HJ-NP-Za-km-z]`
 var accountFormats = map[string]accountFormat{
 	// https://namespaces.chainagnostic.org/eip155/caip10
 	NamespaceEIP155: {
-		reference: regexp.MustCompile(`^[1-9][0-9]{0,31}$`),
+		reference: regexp.MustCompile(`^[1-9]\d{0,31}$`),
 		address:   regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`),
 	},
 	// https://namespaces.chainagnostic.org/bip122/caip10
